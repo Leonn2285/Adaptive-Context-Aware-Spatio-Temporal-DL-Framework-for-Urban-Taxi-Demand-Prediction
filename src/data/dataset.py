@@ -77,9 +77,19 @@ class TaxiDemandDataset(Dataset):
         }
 
     def denormalize(self, x: torch.Tensor) -> torch.Tensor:
-        """x: [..., N] — reverse Z-score normalization."""
-        mean = torch.from_numpy(self.mean.squeeze(0)).to(x.device)
-        std  = torch.from_numpy(self.std.squeeze(0)).to(x.device)
+        """
+        x: [B, N, H_pred] or [B, N] — reverse Z-score normalization.
+        mean/std shape [N] → reshaped to [1, N, 1] for correct broadcast.
+        """
+        mean = torch.from_numpy(self.mean.squeeze(0)).to(x.device)  # [N]
+        std  = torch.from_numpy(self.std.squeeze(0)).to(x.device)   # [N]
+        # Reshape to [1, N, 1] so it broadcasts along the zone dimension
+        if x.dim() == 3:
+            mean = mean.unsqueeze(0).unsqueeze(-1)   # [1, N, 1]
+            std  = std.unsqueeze(0).unsqueeze(-1)    # [1, N, 1]
+        elif x.dim() == 2:
+            mean = mean.unsqueeze(0)                 # [1, N]
+            std  = std.unsqueeze(0)                  # [1, N]
         return x * std + mean
 
 
